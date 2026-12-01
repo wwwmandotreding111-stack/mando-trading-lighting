@@ -1,0 +1,11 @@
+import {useEffect,useState,type FormEvent} from 'react';
+import {supabase} from '../lib/supabase';
+export default function Admin(){const [session,setSession]=useState<any>(null),[allowed,setAllowed]=useState<boolean|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState('');
+useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe()},[]);
+useEffect(()=>{let active=true;(async()=>{if(!supabase||!session?.user){setAllowed(null);return}const {data,error}=await supabase.from('lighting_admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();if(active)setAllowed(!error&&!!data)})();return()=>{active=false}},[session]);
+async function login(e:FormEvent){e.preventDefault();if(!supabase)return;setError('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setError('تعذّر تسجيل الدخول، تحقق من البيانات.')}
+if(!supabase)return <div className="admin-screen">إعداد الاتصال بقاعدة البيانات مطلوب أولاً.</div>;
+if(!session)return <div className="admin-screen"><form className="login-card" onSubmit={login}><h1>دخول الإدارة</h1><p>منطقة مخصصة لإدارة شركة مندو التجارية.</p><label>البريد الإلكتروني<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>كلمة المرور<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error&&<p>{error}</p>}<button>تسجيل الدخول</button><p><a href="/">العودة إلى الموقع</a></p></form></div>;
+if(allowed===null)return <div className="admin-screen">جارٍ التحقق من الصلاحيات...</div>;
+if(!allowed)return <div className="admin-screen"><div className="login-card"><h2>لا تملك صلاحية الدخول</h2><button onClick={()=>supabase.auth.signOut()}>تسجيل الخروج</button></div></div>;
+return <div className="admin-layout"><aside className="admin-side"><h2>MANDO ADMIN</h2><p>لوحة التحكم</p><button onClick={()=>supabase.auth.signOut()}>تسجيل الخروج</button></aside><main className="admin-content"><h1>أهلاً بك في إدارة مندو</h1><p>تم التحقق من حسابك وصلاحيات الإدارة. إدارة المنتجات والطلبات الكاملة هي مرحلة التطوير التالية.</p><a href="/">عرض واجهة الزبائن</a></main></div>}
